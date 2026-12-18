@@ -7,6 +7,7 @@ import {
   Circle, MapPin, AlertCircle, Navigation,
 } from 'lucide-react';
 import { watchPosition, clearWatch } from '@/lib/native/geolocation';
+import QrScanButton from '@/components/patrol/QrScanButton';
 
 interface Location {
   id: string;
@@ -316,8 +317,10 @@ export default function EmployeePatrolPage() {
     }
   }
 
-  async function scanCheckpoint() {
-    if (!patrol || !qrInput.trim()) return;
+  // codeOverride: kode dari pemindai kamera. Tanpa itu, pakai isi kotak input manual.
+  async function scanCheckpoint(codeOverride?: string) {
+    const code = (codeOverride ?? qrInput).trim();
+    if (!patrol || !code || isLoading) return;
 
     const pos = currentPosRef.current;
     if (!pos) {
@@ -333,7 +336,7 @@ export default function EmployeePatrolPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          qr_code:   qrInput.trim(),
+          qr_code:   code,
           latitude:  pos.lat,
           longitude: pos.lng,
         }),
@@ -373,6 +376,17 @@ export default function EmployeePatrolPage() {
     } finally {
       setIsLoading(false);
     }
+  }
+
+  // Kode terbaca dari kamera (lapis 1 atau 2): isi kotak lalu langsung verifikasi.
+  function handleQrDetected(code: string) {
+    setQrInput(code);
+    void scanCheckpoint(code);
+  }
+
+  // Semua lapis kamera gagal: tampilkan alasannya, pegawai lanjut lewat input manual (lapis 3).
+  function handleNoCamera(reason: string) {
+    setMessage({ type: 'warning', text: reason });
   }
 
   async function endPatrol() {
@@ -504,9 +518,21 @@ export default function EmployeePatrolPage() {
           >
             <ScanLine size={36} color="var(--text-muted)" />
           </div>
-          <p className="text-sm font-semibold mb-1">Masukkan kode QR checkpoint</p>
-          <p className="text-xs mb-6 text-center" style={{ color: 'var(--text-muted)' }}>
-            Scan menggunakan kamera atau ketik kode secara manual
+          <p className="text-sm font-semibold mb-1">Scan QR checkpoint</p>
+          <p className="text-xs mb-5 text-center" style={{ color: 'var(--text-muted)' }}>
+            Arahkan kamera ke QR, atau ketik kodenya secara manual
+          </p>
+
+          <div className="w-full mb-5">
+            <QrScanButton
+              onDetected={handleQrDetected}
+              onNoCamera={handleNoCamera}
+              disabled={isLoading}
+            />
+          </div>
+
+          <p className="text-[11px] mb-2" style={{ color: 'var(--text-muted)' }}>
+            atau ketik kode manual
           </p>
 
           <input
@@ -515,7 +541,6 @@ export default function EmployeePatrolPage() {
             onChange={(e) => setQrInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && scanCheckpoint()}
             placeholder="Kode QR checkpoint..."
-            autoFocus
             className="w-full px-4 py-3.5 rounded-2xl text-sm outline-none text-center font-mono placeholder:text-[var(--text-muted)] mb-4"
             style={{ background: 'var(--bg-card-soft)' }}
           />
@@ -523,7 +548,7 @@ export default function EmployeePatrolPage() {
           {message && <MessageBox message={message} />}
 
           <button
-            onClick={scanCheckpoint}
+            onClick={() => scanCheckpoint()}
             disabled={isLoading || !qrInput.trim()}
             className="w-full py-4 rounded-2xl text-sm font-bold text-white disabled:opacity-40"
             style={{ background: 'var(--accent-black)' }}

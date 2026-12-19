@@ -4,6 +4,7 @@ import { sos_reports, users } from '@/db/schema';
 import { createSosSchema } from '@/lib/validations';
 import { requireAuthWithRole } from '@/lib/utils/auth-guard';
 import { auth } from '@/lib/auth';
+import { resolveSosLocationId } from '@/lib/utils/sos-location';
 import { eq, and, desc } from 'drizzle-orm';
 
 export async function POST(req: NextRequest) {
@@ -26,7 +27,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { category, description, latitude, longitude, photo_url, location_id } = parsed.data;
+        const { category, description, latitude, longitude, photo_url } = parsed.data;
+
+    // location_id dari klien sengaja diabaikan: selalu diturunkan server dari koordinat
+    const location_id = await resolveSosLocationId({
+      companyId: session.user.company_id,
+      latitude,
+      longitude,
+    });
 
     const [report] = await db
       .insert(sos_reports)

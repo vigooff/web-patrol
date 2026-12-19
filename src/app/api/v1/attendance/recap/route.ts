@@ -5,7 +5,7 @@ import { requireAuthWithRole } from '@/lib/utils/auth-guard';
 import { eq, and, gte, lte, inArray } from 'drizzle-orm';
 
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

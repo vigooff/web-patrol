@@ -6,7 +6,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 import * as XLSX from 'xlsx';
 
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

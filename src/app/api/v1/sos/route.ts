@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
 
 // GET — list laporan SOS di company yang sama, bisa difilter ?status=open
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     // Employee hanya boleh lihat patroli miliknya sendiri
     if (patrol.user_id !== session!.user.id) {
-      const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+      const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
       if (!allowed) {
         return NextResponse.json(
           { success: false, error: 'Akses ditolak' },

@@ -5,13 +5,13 @@ import { createActivitySchema } from '@/lib/validations';
 import { requireAuth, requireRole } from '@/lib/utils/auth-guard';
 import { eq, inArray } from 'drizzle-orm';
 
-// GET — list aktivitas (Admin/HRD lihat semua dalam company, Employee lihat milik sendiri)
+// GET — list aktivitas (Admin lihat semua dalam company, Employee lihat milik sendiri)
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
 
   try {
-    const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+    const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
 
     if (allowed) {
       const companyUsers = await db

@@ -7,7 +7,7 @@ import { eq, and } from 'drizzle-orm';
 
 type Params = { params: Promise<{ id: string }> };
 
-// GET — detail satu pegawai (Admin/HRD bisa lihat siapa saja, employee hanya diri sendiri)
+// GET — detail satu pegawai (Admin bisa lihat siapa saja, employee hanya diri sendiri)
 export async function GET(req: NextRequest, { params }: Params) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const isSelf = session!.user.id === id;
 
     if (!isSelf) {
-      const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+      const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
       if (!allowed) {
         return NextResponse.json(
           { success: false, error: 'Akses ditolak' },
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
 }
 
-// PATCH — update data pegawai (Admin/HRD only)
+// PATCH — update data pegawai (Admin only)
 export async function PATCH(req: NextRequest, { params }: Params) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
@@ -64,7 +64,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   try {
-    const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+    const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
     if (!allowed) {
       return NextResponse.json(
         { success: false, error: 'Akses ditolak' },

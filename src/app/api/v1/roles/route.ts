@@ -5,11 +5,11 @@ import { requireAuthWithRole } from '@/lib/utils/auth-guard';
 import { eq } from 'drizzle-orm';
 
 // Role admin yang TIDAK boleh muncul di dropdown "tambah pegawai"
-const ADMIN_ROLE_SLUGS = ['superadmin', 'hrd'];
+const ADMIN_ROLE_SLUGS = ['superadmin'];
 
 // GET — list role yang bisa dipilih untuk pegawai lapangan (non-admin)
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

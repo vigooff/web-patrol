@@ -9,7 +9,7 @@ type Params = { params: Promise<{ id: string }> };
 
 // GET — list komponen gaji (tunjangan & potongan) untuk satu jabatan
 export async function GET(req: NextRequest, { params }: Params) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   const { id } = await params;

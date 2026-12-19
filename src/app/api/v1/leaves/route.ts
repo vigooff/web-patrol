@@ -5,13 +5,13 @@ import { createLeaveSchema } from '@/lib/validations';
 import { requireAuth, requireRole } from '@/lib/utils/auth-guard';
 import { eq } from 'drizzle-orm';
 
-// GET — list pengajuan izin (Admin/HRD lihat semua, Employee lihat milik sendiri)
+// GET — list pengajuan izin (Admin lihat semua, Employee lihat milik sendiri)
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
 
   try {
-    const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+    const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
 
     const data = allowed
       ? await db.select().from(leaves)

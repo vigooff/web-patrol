@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const isSelf = session!.user.id === userId;
 
     if (!isSelf) {
-      const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+      const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
       if (!allowed) {
         return NextResponse.json(
           { success: false, error: 'Akses ditolak' },

@@ -6,7 +6,7 @@ import { eq, and, inArray } from 'drizzle-orm';
 
 // GET — list rekap gaji semua pegawai, dengan filter opsional ?month=&year=
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

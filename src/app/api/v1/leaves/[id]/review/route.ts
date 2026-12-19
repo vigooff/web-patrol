@@ -7,10 +7,10 @@ import { eq } from 'drizzle-orm';
 
 type Params = { params: Promise<{ id: string }> };
 
-// PATCH — setujui atau tolak pengajuan izin (Admin/HRD only)
+// PATCH — setujui atau tolak pengajuan izin (Admin only)
 // Body: { "status": "approved" | "rejected", "notes"?: string }
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   const { id } = await params;

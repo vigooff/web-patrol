@@ -17,7 +17,7 @@ const processPayrollSchema = z.object({
 // Hasil disimpan sebagai status "draft" dulu, butuh di-publish terpisah
 // supaya admin bisa review dulu sebelum karyawan melihat slip gajinya.
 export async function POST(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

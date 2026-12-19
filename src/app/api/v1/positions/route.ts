@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 
 // GET — list semua jabatan
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

@@ -10,7 +10,7 @@ type Params = { params: Promise<{ recordId: string }> };
 // Setelah published, slip gaji ini tidak bisa diproses ulang otomatis
 // (lihat guard di /payroll/process) — harus dikoreksi manual kalau ada kesalahan.
 export async function POST(req: NextRequest, { params }: Params) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   const { recordId } = await params;

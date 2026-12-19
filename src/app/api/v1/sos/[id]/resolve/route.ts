@@ -12,7 +12,7 @@ const resolveSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   const { id } = await params;

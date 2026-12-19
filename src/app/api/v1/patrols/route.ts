@@ -4,13 +4,13 @@ import { patrols, users, locations } from '@/db/schema';
 import { requireAuth, requireRole } from '@/lib/utils/auth-guard';
 import { eq, and, inArray } from 'drizzle-orm';
 
-// GET — list semua patroli (Admin/HRD lihat semua, Employee lihat milik sendiri)
+// GET — list semua patroli (Admin lihat semua, Employee lihat milik sendiri)
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
 
   try {
-    const { allowed } = await requireRole(session!.user.role_id, ['superadmin', 'hrd']);
+    const { allowed } = await requireRole(session!.user.role_id, ['superadmin']);
 
     // Filter berdasarkan company: ambil semua user di company ini dulu
     const companyUsers = await db

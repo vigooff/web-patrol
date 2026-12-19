@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 
 // GET — list semua pegawai di company yang sama
 export async function GET(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 
 // POST — tambah pegawai baru (sekaligus daftarkan via BetterAuth)
 export async function POST(req: NextRequest) {
-  const { session, error } = await requireAuthWithRole(req, ['superadmin', 'hrd']);
+  const { session, error } = await requireAuthWithRole(req, ['superadmin']);
   if (error) return error;
 
   try {

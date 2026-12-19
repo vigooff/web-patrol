@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/auth-client';
 
-const ADMIN_SLUGS = ['superadmin', 'hrd', 'admin'];
+const ADMIN_SLUGS = ['superadmin', 'admin'];
 
 export default function AuthRedirectPage() {
   const router = useRouter();

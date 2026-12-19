@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { sos_reports } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { resolveSosLocationId } from '@/lib/utils/sos-location';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -54,13 +55,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const { latitude, longitude } = parsed.data;
+        const { latitude, longitude } = parsed.data;
+
+    const location_id = await resolveSosLocationId({
+      companyId: session.user.company_id,
+      latitude,
+      longitude,
+    });
 
     const [updated] = await db
       .update(sos_reports)
       .set({
         latitude:  String(latitude),
         longitude: String(longitude),
+        location_id,
       })
       .where(
         and(

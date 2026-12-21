@@ -14,6 +14,7 @@ interface TodayAttendance {
   check_out_time: string | null;
   work_hours: string | null;
   is_fake_gps: boolean;
+  location_id: string;
 }
 
 interface AttendanceHistory {
@@ -51,6 +52,13 @@ const statusColor: Record<string, string> = {
 function formatTime(ts: string | null) {
   if (!ts) return '--:--';
   return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+// Ambil posisi GPS baru (bukan posisi saat halaman dibuka)
+function getFreshPosition(): Promise<BridgePosition> {
+  return new Promise((resolve, reject) => {
+    getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
 }
 
 export default function EmployeeAttendancePage() {
@@ -101,7 +109,9 @@ export default function EmployeeAttendancePage() {
   [locations],
 );
 
-const defaultLoc = activeLocs.find((l) => l.id === selectedLocId) ?? nearest?.loc;
+// Sesudah check-in, acuannya selalu lokasi tempat check-in
+const checkInLoc = isCheckedIn ? locations?.find((l) => l.id === today?.location_id) : undefined;
+const defaultLoc = checkInLoc ?? activeLocs.find((l) => l.id === selectedLocId) ?? nearest?.loc;
 
 const distanceToLoc =
   defaultLoc && currentPos
@@ -170,13 +180,19 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
 
   async function handleCheckOut() {
     if (!today?.id) return;
-    if (!currentPos) {
-      setMessage({ type: 'error', text: 'Lokasi GPS belum siap.' });
-      return;
-    }
 
     setIsProcessing(true);
     setMessage(null);
+
+    let pos: BridgePosition;
+    try {
+      pos = await getFreshPosition();
+      setCurrentPos(pos);
+    } catch {
+      setMessage({ type: 'error', text: 'Gagal mengambil lokasi GPS. Coba dekat jendela atau di luar ruangan, lalu tekan lagi.' });
+      setIsProcessing(false);
+      return;
+    }
 
     try {
       const res = await fetch('/api/v1/attendance/check-out', {
@@ -184,8 +200,12 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           attendance_id: today.id,
-          latitude:      currentPos.coords.latitude,
-          longitude:     currentPos.coords.longitude,
+          latitude:      pos.coords.latitude,
+          longitude:     pos.coords.longitude,
+          device_info: {
+            is_mock_location: false,
+            accuracy_meters:  pos.coords.accuracy,
+          },
         }),
       });
 
@@ -198,7 +218,9 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
 
       setMessage({
         type: 'success',
-        text: `Check-out berhasil! Total jam kerja: ${Number(data.data.work_hours).toFixed(1)} jam`,
+        text: data.data.warning
+          ? `Check-out berhasil. ${data.data.warning}`
+          : `Check-out berhasil! Total jam kerja: ${Number(data.data.work_hours).toFixed(1)} jam`,
       });
       refetchToday();
 
@@ -251,6 +273,19 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
                 </div>
               )}
             </div>
+
+            {!isCheckedOut && distanceToLoc !== null && (
+              <p
+                className="text-xs font-semibold mb-3"
+                style={{
+                  color: distanceToLoc <= radiusOfLoc
+                    ? 'var(--status-success-text)'
+                    : 'var(--status-danger-text)',
+                }}
+              >
+                Jarak ke lokasi: {distanceToLoc}m (radius {radiusOfLoc}m)
+              </p>
+            )}
 
             {!isCheckedOut && (
               <button

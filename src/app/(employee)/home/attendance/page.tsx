@@ -128,10 +128,6 @@ const distanceToLoc =
 const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
 
   async function handleCheckIn() {
-    if (!currentPos) {
-      setMessage({ type: 'error', text: 'Lokasi GPS belum siap. Tunggu sebentar atau refresh halaman.' });
-      return;
-    }
     if (!defaultLoc) {
       setMessage({ type: 'error', text: 'Tidak ada lokasi terdaftar. Hubungi admin.' });
       return;
@@ -140,18 +136,28 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
     setIsProcessing(true);
     setMessage(null);
 
+    let pos: BridgePosition;
+    try {
+      pos = await getFreshPosition();
+      setCurrentPos(pos);
+    } catch {
+      setMessage({ type: 'error', text: 'Gagal mengambil lokasi GPS. Coba dekat jendela atau di luar ruangan, lalu tekan lagi.' });
+      setIsProcessing(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/v1/attendance/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           location_id:  defaultLoc.id,
-          latitude:     currentPos.coords.latitude,
-          longitude:    currentPos.coords.longitude,
+          latitude:     pos.coords.latitude,
+          longitude:    pos.coords.longitude,
           photo_base64: photoBase64,
           device_info: {
             is_mock_location: false,
-            accuracy_meters:  currentPos.coords.accuracy,
+            accuracy_meters:  pos.coords.accuracy,
           },
         }),
       });

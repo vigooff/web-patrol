@@ -69,6 +69,10 @@ export const checkOutSchema = z.object({
   longitude:     z.number().min(-180).max(180),
   photo_base64:  z.string().optional(),
   notes:         z.string().max(500).optional(),
+  device_info: z.object({
+    is_mock_location: z.boolean().default(false),
+    accuracy_meters:  z.number().default(0),
+  }).optional(),
 });
 
 // ─────────────────────────────────────────

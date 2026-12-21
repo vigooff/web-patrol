@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Camera, MapPin, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { useFetch } from '@/lib/hooks/useFetch';
 import { PhotoCapture } from '@/components/ui/PhotoCapture';
-import { getCurrentPosition, type BridgePosition } from '@/lib/native/geolocation';
+import { getVerifiedPosition, type BridgePosition } from '@/lib/native/geolocation';
 import { haversineDistance } from '@/lib/utils/geo';
 
 interface TodayAttendance {
@@ -54,16 +54,15 @@ function formatTime(ts: string | null) {
   return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Ambil posisi GPS baru (bukan posisi saat halaman dibuka)
-function getFreshPosition(): Promise<BridgePosition> {
-  return new Promise((resolve, reject) => {
-    getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-  });
+// Sertakan penyebab asli supaya bisa dilacak
+function gpsErrorText(err: unknown) {
+  const reason = (err as { message?: string })?.message ?? 'tidak diketahui';
+  return `Gagal mengambil lokasi GPS (${reason}). Matikan fake GPS bila aktif, lalu coba lagi.`;
 }
 
 export default function EmployeeAttendancePage() {
   const { data: today,   refetch: refetchToday } = useFetch<TodayAttendance | null>('/api/v1/attendance/today');
-  const { data: history }                         = useFetch<AttendanceHistory[]>('/api/v1/attendance/history');
+  const { data: history, refetch: refetchHistory } = useFetch<AttendanceHistory[]>('/api/v1/attendance/history');
   const { data: locations }                       = useFetch<Location[]>('/api/v1/locations');
 
   const [isProcessing, setIsProcessing] = useState(false);
@@ -73,14 +72,26 @@ export default function EmployeeAttendancePage() {
   const [photoUrl,    setPhotoUrl]      = useState<string>('');
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null); // null = otomatis terdekat
 
-  // Ambil posisi GPS saat halaman dibuka
-  useEffect(() => {
-    getCurrentPosition(
-      (pos) => setCurrentPos(pos),
-      () => setMessage({ type: 'error', text: 'Tidak bisa mendapatkan lokasi GPS. Pastikan izin lokasi diaktifkan.' }),
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+  const [gpsFailed, setGpsFailed]       = useState(false);
+
+  // Posisi awal lewat jalur yang sama dengan check-in, bisa diulang
+  const loadPosition = useCallback(() => {
+    getVerifiedPosition()
+      .then((pos) => {
+        setCurrentPos(pos);
+        if (pos.isMockLocation) {
+          setMessage({ type: 'error', text: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS sebelum absen.' });
+        }
+      })
+      .catch((err) => {
+        setGpsFailed(true);
+        setMessage({ type: 'error', text: gpsErrorText(err) });
+      });
   }, []);
+
+  useEffect(() => {
+    loadPosition();
+  }, [loadPosition]);
 
   const isCheckedIn  = !!today?.check_in_time;
   const isCheckedOut = !!today?.check_out_time;
@@ -138,10 +149,10 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
 
     let pos: BridgePosition;
     try {
-      pos = await getFreshPosition();
+      pos = await getVerifiedPosition();
       setCurrentPos(pos);
-    } catch {
-      setMessage({ type: 'error', text: 'Gagal mengambil lokasi GPS. Coba dekat jendela atau di luar ruangan, lalu tekan lagi.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: gpsErrorText(err) });
       setIsProcessing(false);
       return;
     }
@@ -156,7 +167,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           longitude:    pos.coords.longitude,
           photo_base64: photoBase64,
           device_info: {
-            is_mock_location: false,
+            is_mock_location: pos.isMockLocation ?? false,
             accuracy_meters:  pos.coords.accuracy,
           },
         }),
@@ -176,6 +187,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           : `Check-in berhasil! Jarak dari lokasi: ${data.data.distance_from_location}m`,
       });
       refetchToday();
+      refetchHistory();
 
     } catch {
       setMessage({ type: 'error', text: 'Terjadi kesalahan jaringan' });
@@ -192,10 +204,10 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
 
     let pos: BridgePosition;
     try {
-      pos = await getFreshPosition();
+      pos = await getVerifiedPosition();
       setCurrentPos(pos);
-    } catch {
-      setMessage({ type: 'error', text: 'Gagal mengambil lokasi GPS. Coba dekat jendela atau di luar ruangan, lalu tekan lagi.' });
+    } catch (err) {
+      setMessage({ type: 'error', text: gpsErrorText(err) });
       setIsProcessing(false);
       return;
     }
@@ -209,7 +221,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           latitude:      pos.coords.latitude,
           longitude:     pos.coords.longitude,
           device_info: {
-            is_mock_location: false,
+            is_mock_location: pos.isMockLocation ?? false,
             accuracy_meters:  pos.coords.accuracy,
           },
         }),
@@ -229,6 +241,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           : `Check-out berhasil! Total jam kerja: ${Number(data.data.work_hours).toFixed(1)} jam`,
       });
       refetchToday();
+      refetchHistory();
 
     } catch {
       setMessage({ type: 'error', text: 'Terjadi kesalahan jaringan' });
@@ -311,8 +324,15 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
             <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>
               {currentPos
                 ? `GPS aktif — Akurasi: ±${Math.round(currentPos.coords.accuracy)}m`
-                : 'Mendapatkan lokasi GPS...'}
+                : gpsFailed ? 'Lokasi belum didapat' : 'Mendapatkan lokasi GPS...'}
             </p>
+            {gpsFailed && !currentPos && (
+              <button
+                onClick={() => { setGpsFailed(false); setMessage(null); loadPosition(); }}
+                className="mb-3 text-xs font-bold underline">
+                Coba lagi
+              </button>
+            )}
             {defaultLoc && distanceToLoc !== null && (
               <p
                 className="text-xs font-semibold mb-3"

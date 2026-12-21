@@ -28,6 +28,14 @@ export async function POST(req: NextRequest) {
 
     const { attendance_id, latitude, longitude, photo_base64, notes, device_info } = parsed.data;
 
+    // Bukti kehadiran: lokasi palsu ditolak, bukan sekadar ditandai
+    if (device_info?.is_mock_location) {
+      return NextResponse.json(
+        { success: false, error: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS, lalu coba lagi.' },
+        { status: 422 },
+      );
+    }
+
     // Pastikan attendance milik user yang login (anti-tamper)
     const [existing] = await db
       .select()

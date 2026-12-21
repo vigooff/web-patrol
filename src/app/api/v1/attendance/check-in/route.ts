@@ -32,6 +32,14 @@ export async function POST(req: NextRequest) {
     const { location_id, latitude, longitude, photo_base64, device_info } = parsed.data;
     const today = todayWIB();
 
+    // Bukti kehadiran: lokasi palsu ditolak, bukan sekadar ditandai
+    if (device_info?.is_mock_location) {
+      return NextResponse.json(
+        { success: false, error: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS, lalu coba lagi.' },
+        { status: 422 },
+      );
+    }
+
     // 3. Tolak kalau hari ini sudah ada absensi (lokasi apa pun)
     const [already] = await db
       .select({ id: attendances.id })

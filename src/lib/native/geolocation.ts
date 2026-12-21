@@ -1,3 +1,4 @@
+import { registerPlugin } from '@capacitor/core';
 import { Geolocation, type PermissionStatus } from '@capacitor/geolocation';
 import { isNativePlatform } from '../utils/platform';
 
@@ -7,15 +8,7 @@ import { isNativePlatform } from '../utils/platform';
  * native app atau browser biasa. Signature sengaja dibuat mirip
  * `navigator.geolocation` biar migrasi dari kode lama minim perubahan.
  *
- * ⚠️ CATATAN PENTING soal anti-fake-GPS:
- * Plugin resmi @capacitor/geolocation TIDAK menyediakan flag
- * "isFromMockProvider" dari Android. Jadi field `isMockLocation` di
- * bawah ini masih `undefined` di native app — sama seperti kondisi
- * sebelumnya di web (selalu dikirim `false` secara hardcoded di
- * attendance/page.tsx). Untuk deteksi mock-location yang REAL, perlu
- * custom native plugin kecil yang manggil Location.isFromMockProvider()
- * di sisi Android — ini masih jadi TODO terpisah, belum diselesaikan
- * di iterasi ini.
+ * Deteksi lokasi palsu: pakai getVerifiedPosition() (plugin SecureLocation).
  */
 
 export interface BridgePosition {
@@ -25,7 +18,7 @@ export interface BridgePosition {
     accuracy: number;
   };
   timestamp: number;
-  isMockLocation?: boolean; // lihat catatan di atas — belum reliable
+  isMockLocation?: boolean; // hanya terisi dari getVerifiedPosition() di Android
 }
 
 export interface BridgePositionOptions {
@@ -46,6 +39,37 @@ function toBridgePosition(pos: {
     },
     timestamp: pos.timestamp,
     isMockLocation: undefined,
+  };
+}
+
+const SecureLocation = registerPlugin<{
+  getPosition(): Promise<{
+    latitude: number;
+    longitude: number;
+    accuracy: number;
+    timestamp: number;
+    isMock: boolean;
+  }>;
+}>('SecureLocation');
+
+/**
+ * Posisi baru untuk bukti kehadiran. Di Android, tanda lokasi palsu menempel
+ * pada posisi yang sama. Kalau plugin gagal (mis. APK lama), sengaja error,
+ * tidak diam-diam balik ke GPS biasa. Di browser tidak ada deteksi.
+ */
+export async function getVerifiedPosition(): Promise<BridgePosition> {
+  if (!isNativePlatform()) {
+    return new Promise((resolve, reject) => {
+      getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+  }
+
+  await requestLocationPermission();
+  const pos = await SecureLocation.getPosition();
+  return {
+    coords: { latitude: pos.latitude, longitude: pos.longitude, accuracy: pos.accuracy },
+    timestamp: pos.timestamp,
+    isMockLocation: pos.isMock,
   };
 }
 

@@ -43,6 +43,7 @@ function toBridgePosition(pos: {
 }
 
 const SecureLocation = registerPlugin<{
+  enableLocation(): Promise<void>;
   getPosition(): Promise<{
     latitude: number;
     longitude: number;
@@ -64,6 +65,8 @@ export async function getVerifiedPosition(): Promise<BridgePosition> {
     });
   }
 
+  // Harus paling awal: cek izin dari @capacitor/geolocation error kalau GPS HP mati
+  await SecureLocation.enableLocation();
   await requestLocationPermission();
   const pos = await SecureLocation.getPosition();
   return {

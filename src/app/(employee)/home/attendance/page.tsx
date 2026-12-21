@@ -57,7 +57,7 @@ function formatTime(ts: string | null) {
 // Sertakan penyebab asli supaya bisa dilacak
 function gpsErrorText(err: unknown) {
   const reason = (err as { message?: string })?.message ?? 'tidak diketahui';
-  return `Gagal mengambil lokasi GPS (${reason}). Matikan fake GPS bila aktif, lalu coba lagi.`;
+  return `Lokasi belum bisa didapat (${reason}). Silakan coba lagi.`;
 }
 
 export default function EmployeeAttendancePage() {

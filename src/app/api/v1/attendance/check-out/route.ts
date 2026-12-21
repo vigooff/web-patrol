@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { attendances } from '@/db/schema';
+import { attendances, locations } from '@/db/schema';
 import { checkOutSchema } from '@/lib/validations';
+import { validateGeofence } from '@/lib/utils/geo';
 import { auth } from '@/lib/auth';
 import { eq, and } from 'drizzle-orm';
 
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { attendance_id, latitude, longitude, photo_base64, notes } = parsed.data;
+    const { attendance_id, latitude, longitude, photo_base64, notes, device_info } = parsed.data;
 
     // Pastikan attendance milik user yang login (anti-tamper)
     const [existing] = await db
@@ -53,6 +54,49 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Wajib dalam radius lokasi tempat check-in (diambil dari DB, bukan dari klien).
+    // Tidak memfilter is_active: lokasi yang dinonaktifkan setelah check-in tetap bisa check-out.
+    const [location] = await db
+      .select()
+      .from(locations)
+      .where(
+        and(
+          eq(locations.id, existing.location_id),
+          eq(locations.company_id, session.user.company_id),
+        ),
+      )
+      .limit(1);
+
+    if (!location) {
+      return NextResponse.json(
+        { success: false, error: 'Lokasi check-in tidak ditemukan' },
+        { status: 404 },
+      );
+    }
+
+    const radius = location.radius_meters ?? 100;
+
+    const geoCheck = validateGeofence({
+      userLat:        latitude,
+      userLng:        longitude,
+      locationLat:    Number(location.latitude),
+      locationLng:    Number(location.longitude),
+      radiusMeters:   radius,
+      accuracyMeters: device_info?.accuracy_meters,
+      isMockLocation: device_info?.is_mock_location,
+    });
+
+    if (!geoCheck.isWithinRadius) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Anda berada ${geoCheck.distanceMeters}m dari ${location.name}. Radius maksimal ${radius}m`,
+          data: { distance_from_location: geoCheck.distanceMeters },
+        },
+        { status: 422 },
+      );
+    }
+
     const photoUrl = photo_base64 ? '/uploads/placeholder.jpg' : undefined;
 
     // Hitung total jam kerja
@@ -73,6 +117,8 @@ export async function POST(req: NextRequest) {
         work_hours:      workHours.toFixed(2),
         overtime_hours:  overtimeHours.toFixed(2),
         notes:           notes ?? existing.notes,
+        // Tanda dari check-in tidak boleh terhapus
+        is_fake_gps:     existing.is_fake_gps || geoCheck.isSuspicious,
         updated_at:      new Date(),
       })
       .where(eq(attendances.id, attendance_id))
@@ -85,6 +131,9 @@ export async function POST(req: NextRequest) {
         check_out_time: updated.check_out_time,
         work_hours:     updated.work_hours,
         overtime_hours: updated.overtime_hours,
+        warning: geoCheck.isSuspicious
+          ? `Ditandai untuk ditinjau: ${geoCheck.suspicionReasons.join(', ')}`
+          : null,
       },
     });
 

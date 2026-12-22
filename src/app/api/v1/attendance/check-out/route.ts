@@ -4,6 +4,7 @@ import { attendances, locations } from '@/db/schema';
 import { checkOutSchema } from '@/lib/validations';
 import { validateGeofence } from '@/lib/utils/geo';
 import { auth } from '@/lib/auth';
+import { isForgottenCheckOut, MAX_OPEN_HOURS } from '@/lib/utils/attendance';
 import { eq, and } from 'drizzle-orm';
 
 export async function POST(req: NextRequest) {
@@ -58,6 +59,13 @@ export async function POST(req: NextRequest) {
     if (existing.check_out_time) {
       return NextResponse.json(
         { success: false, error: 'Anda sudah check-out hari ini' },
+        { status: 422 },
+      );
+    }
+
+    if (isForgottenCheckOut(existing)) {
+      return NextResponse.json(
+        { success: false, error: `Batas check-out ${MAX_OPEN_HOURS} jam sudah lewat. Absen ini perlu ditinjau admin.` },
         { status: 422 },
       );
     }

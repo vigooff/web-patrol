@@ -5,7 +5,8 @@ import { checkInSchema } from '@/lib/validations';
 import { validateGeofence } from '@/lib/utils/geo';
 import { todayWIB } from '@/lib/utils/date';
 import { auth } from '@/lib/auth';
-import { and, eq } from 'drizzle-orm';
+import { openSince } from '@/lib/utils/attendance';
+import { and, eq, gte, isNull } from 'drizzle-orm';
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,6 +38,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS, lalu coba lagi.' },
         { status: 422 },
+      );
+    }
+
+    // Shift sebelumnya (bisa bertanggal kemarin) harus ditutup dulu
+    const [open] = await db
+      .select({ id: attendances.id })
+      .from(attendances)
+      .where(
+        and(
+          eq(attendances.user_id, session.user.id),
+          isNull(attendances.check_out_time),
+          gte(attendances.check_in_time, openSince()),
+        ),
+      )
+      .limit(1);
+
+    if (open) {
+      return NextResponse.json(
+        { success: false, error: 'Shift sebelumnya belum check-out' },
+        { status: 409 },
       );
     }
 

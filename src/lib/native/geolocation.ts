@@ -158,7 +158,11 @@ export async function clearWatch(watchId: string | number | null): Promise<void>
   if (watchId === null) return;
 
   if (isNativePlatform()) {
-    await Geolocation.clearWatch({ id: String(watchId) });
+    try {
+      await Geolocation.clearWatch({ id: String(watchId) });
+    } catch {
+      // Watcher sudah tidak ada (mis. dihentikan plugin setelah error): tidak ada yang perlu dibersihkan
+    }
   } else if (typeof watchId === 'number') {
     navigator.geolocation?.clearWatch(watchId);
   }

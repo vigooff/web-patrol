@@ -6,6 +6,7 @@ import { useFetch } from '@/lib/hooks/useFetch';
 import { PhotoCapture } from '@/components/ui/PhotoCapture';
 import { getVerifiedPosition, type BridgePosition } from '@/lib/native/geolocation';
 import { haversineDistance } from '@/lib/utils/geo';
+import { isNativePlatform } from '@/lib/utils/platform';
 import { isForgottenCheckOut, isWithinDays, MAX_OPEN_HOURS } from '@/lib/utils/attendance';
 
 interface TodayAttendance {
@@ -65,6 +66,7 @@ export default function EmployeeAttendancePage() {
   const { data: today,   refetch: refetchToday } = useFetch<TodayAttendance | null>('/api/v1/attendance/today');
   const { data: history, refetch: refetchHistory } = useFetch<AttendanceHistory[]>('/api/v1/attendance/history');
   const { data: locations }                       = useFetch<Location[]>('/api/v1/locations');
+  const { data: access }                          = useFetch<{ web_allowed: boolean }>('/api/v1/attendance/access');
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage]           = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -93,6 +95,9 @@ export default function EmployeeAttendancePage() {
   useEffect(() => {
     loadPosition();
   }, [loadPosition]);
+
+  // Browser tanpa izin admin: tampilkan kunci. Server tetap menolak walau tampilan ini dilewati.
+  const webBlocked = !!access && !access.web_allowed && !isNativePlatform();
 
   const isCheckedIn  = !!today?.check_in_time;
   const isCheckedOut = !!today?.check_out_time;
@@ -175,6 +180,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           device_info: {
             is_mock_location: pos.isMockLocation ?? false,
             accuracy_meters:  pos.coords.accuracy,
+            source:           isNativePlatform() ? 'app' : 'web',
           },
         }),
       });
@@ -229,6 +235,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           device_info: {
             is_mock_location: pos.isMockLocation ?? false,
             accuracy_meters:  pos.coords.accuracy,
+            source:           isNativePlatform() ? 'app' : 'web',
           },
         }),
       });
@@ -254,6 +261,32 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
     } finally {
       setIsProcessing(false);
     }
+  }
+
+  if (webBlocked) {
+    return (
+      <div>
+        <h1 className="text-xl font-extrabold mb-1">Presensi</h1>
+        <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
+          Riwayat dan status kehadiran Anda
+        </p>
+        <div
+          className="flex items-start gap-2 px-4 py-4 rounded-2xl"
+          style={{ background: 'var(--status-warning-bg)' }}
+        >
+          <AlertCircle size={15} color="var(--status-warning-text)" className="shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold" style={{ color: 'var(--status-warning-text)' }}>
+              Absen hanya lewat aplikasi Android
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--status-warning-text)' }}>
+              Akun Anda belum diizinkan absen lewat browser. Gunakan aplikasi Android, atau minta
+              admin mengaktifkan izin absen via browser (mis. untuk pengguna iPhone).
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

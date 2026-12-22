@@ -4,6 +4,7 @@ import { attendances, locations } from '@/db/schema';
 import { checkOutSchema } from '@/lib/validations';
 import { validateGeofence } from '@/lib/utils/geo';
 import { auth } from '@/lib/auth';
+import { rejectWebIfNotAllowed } from '@/lib/utils/web-attendance';
 import { isForgottenCheckOut, MAX_OPEN_HOURS } from '@/lib/utils/attendance';
 import { eq, and } from 'drizzle-orm';
 
@@ -28,6 +29,9 @@ export async function POST(req: NextRequest) {
     }
 
     const { attendance_id, latitude, longitude, photo_base64, notes, device_info } = parsed.data;
+
+    const webDenied = await rejectWebIfNotAllowed(session.user.id, device_info);
+    if (webDenied) return webDenied;
 
     // Bukti kehadiran: lokasi palsu ditolak, bukan sekadar ditandai
     if (device_info?.is_mock_location) {

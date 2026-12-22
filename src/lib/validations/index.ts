@@ -60,6 +60,7 @@ export const checkInSchema = z.object({
   device_info: z.object({
     is_mock_location: z.boolean().default(false),
     accuracy_meters:  z.number().default(0),
+    source:           z.enum(['app', 'web']).default('web'),
   }).optional(),
 });
 
@@ -72,6 +73,7 @@ export const checkOutSchema = z.object({
   device_info: z.object({
     is_mock_location: z.boolean().default(false),
     accuracy_meters:  z.number().default(0),
+    source:           z.enum(['app', 'web']).default('web'),
   }).optional(),
 });
 

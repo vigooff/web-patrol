@@ -97,6 +97,9 @@ export const users = pgTable('users', {
   address:        varchar('address', { length: 500 }),
   join_date:      date('join_date'),
   is_active:      boolean('is_active').default(true),
+
+  // Absen lewat browser hanya untuk karyawan yang diizinkan admin (mis. pengguna iPhone)
+  allow_web_attendance: boolean('allow_web_attendance').notNull().default(false),
 });
 
 // ─────────────────────────────────────────

@@ -6,6 +6,7 @@ import { useFetch } from '@/lib/hooks/useFetch';
 import { PhotoCapture } from '@/components/ui/PhotoCapture';
 import { getVerifiedPosition, type BridgePosition } from '@/lib/native/geolocation';
 import { haversineDistance } from '@/lib/utils/geo';
+import { isForgottenCheckOut, isWithinDays, MAX_OPEN_HOURS } from '@/lib/utils/attendance';
 
 interface TodayAttendance {
   id: string;
@@ -95,6 +96,11 @@ export default function EmployeeAttendancePage() {
 
   const isCheckedIn  = !!today?.check_in_time;
   const isCheckedOut = !!today?.check_out_time;
+  const isForgotten  = !!today && isForgottenCheckOut(today);
+  // Absen lupa check-out di hari sebelumnya (7 hari terakhir), selain yang sedang tampil di kartu
+  const forgottenPrev = history?.find(
+    (h) => h.id !== today?.id && isForgottenCheckOut(h) && isWithinDays(h.check_in_time, 7),
+  );
 
   // Pilih lokasi aktif TERDEKAT dari posisi user (bukan locations[0])
   const nearest = useMemo<{ loc: Location; distance: number | null } | null>(() => {
@@ -257,6 +263,25 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
         Riwayat dan status kehadiran Anda
       </p>
 
+      {forgottenPrev && (
+        <div
+          className="flex items-start gap-2 px-4 py-3 rounded-2xl mb-4"
+          style={{ background: 'var(--status-warning-bg)' }}
+        >
+          <AlertCircle size={15} color="var(--status-warning-text)" className="shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold" style={{ color: 'var(--status-warning-text)' }}>
+              Ada absen yang belum check-out
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--status-warning-text)' }}>
+              Absen {forgottenPrev.date} (check-in {formatTime(forgottenPrev.check_in_time)}) tidak
+              di-check-out dalam {MAX_OPEN_HOURS} jam dan ditandai untuk ditinjau admin. Anda tetap
+              bisa check-in seperti biasa. Hubungi supervisor bila perlu koreksi.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Status hari ini */}
       <div
         className="rounded-3xl p-6 mb-6"
@@ -272,7 +297,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
         {isCheckedIn ? (
           <>
             <h2 className="text-lg font-bold mb-3">
-              {isCheckedOut ? 'Selesai Bertugas' : 'Sedang Bertugas'}
+              {isCheckedOut ? 'Selesai Bertugas' : isForgotten ? 'Lupa Check-out, perlu ditinjau' : 'Sedang Bertugas'}
             </h2>
             <div className="flex gap-6 mb-4">
               <div>
@@ -293,7 +318,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
               )}
             </div>
 
-            {!isCheckedOut && distanceToLoc !== null && (
+            {!isCheckedOut && !isForgotten && distanceToLoc !== null && (
               <p
                 className="text-xs font-semibold mb-3"
                 style={{
@@ -306,7 +331,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
               </p>
             )}
 
-            {!isCheckedOut && (
+            {!isCheckedOut && !isForgotten && (
               <button
                 onClick={handleCheckOut}
                 disabled={isProcessing}
@@ -414,6 +439,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
                   <p className="text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
                     {formatTime(h.check_in_time)} — {formatTime(h.check_out_time)}
                     {h.work_hours ? ` · ${Number(h.work_hours).toFixed(1)}j` : ''}
+                    {isForgottenCheckOut(h) ? ' · perlu ditinjau' : ''}
                   </p>
                 </div>
                 <span className="text-xs font-bold" style={{ color: statusColor[h.status] }}>

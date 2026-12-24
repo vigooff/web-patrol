@@ -4,7 +4,7 @@ import { patrols, patrol_tracks } from '@/db/schema';
 import { trackBatchSchema } from '@/lib/validations';
 import { requireAuth } from '@/lib/utils/auth-guard';
 import { haversineDistance } from '@/lib/utils/geo';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 
 type Params = { params: Promise<{ id: string }> }; // id = patrol_id
 
@@ -53,6 +53,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
 
+    // Titik terakhir yang sudah tersimpan, dibaca sebelum batch baru masuk
+    const [lastPoint] = await db
+      .select({ latitude: patrol_tracks.latitude, longitude: patrol_tracks.longitude })
+      .from(patrol_tracks)
+      .where(eq(patrol_tracks.patrol_id, patrolId))
+      .orderBy(desc(patrol_tracks.recorded_at))
+      .limit(1);
+
     // Insert semua titik dalam satu batch
     const inserted = await db
       .insert(patrol_tracks)
@@ -66,12 +74,18 @@ export async function POST(req: NextRequest, { params }: Params) {
       )
       .returning();
 
-    // Hitung tambahan jarak tempuh dari titik2 baru ini, akumulasi ke total_distance_meters
+    // Hitung tambahan jarak, termasuk ruas dari batch sebelumnya ke batch ini
+    const path = [
+      ...(lastPoint
+        ? [{ latitude: Number(lastPoint.latitude), longitude: Number(lastPoint.longitude) }]
+        : []),
+      ...tracks,
+    ];
     let addedDistance = 0;
-    for (let i = 1; i < tracks.length; i++) {
+    for (let i = 1; i < path.length; i++) {
       addedDistance += haversineDistance(
-        tracks[i - 1].latitude, tracks[i - 1].longitude,
-        tracks[i].latitude,     tracks[i].longitude,
+        path[i - 1].latitude, path[i - 1].longitude,
+        path[i].latitude,     path[i].longitude,
       );
     }
 
@@ -79,7 +93,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       await db
         .update(patrols)
         .set({
-          total_distance_meters: (patrol.total_distance_meters ?? 0) + Math.round(addedDistance),
+          total_distance_meters: sql`coalesce(${patrols.total_distance_meters}, 0) + ${Math.round(addedDistance)}`,
         })
         .where(eq(patrols.id, patrolId));
     }

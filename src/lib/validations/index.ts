@@ -84,6 +84,10 @@ export const startPatrolSchema = z.object({
   location_id: uuidSchema,
   latitude:    z.number().min(-90).max(90),
   longitude:   z.number().min(-180).max(180),
+  device_info: z.object({
+    is_mock_location: z.boolean().default(false),
+    source:           z.enum(['app', 'web']).default('web'),
+  }).optional(),
 });
 
 export const scanCheckpointSchema = z.object({
@@ -91,6 +95,10 @@ export const scanCheckpointSchema = z.object({
   latitude:  z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   photo_url: z.string().url().optional(),
+  device_info: z.object({
+    is_mock_location: z.boolean().default(false),
+    source:           z.enum(['app', 'web']).default('web'),
+  }).optional(),
 });
 
 export const trackBatchSchema = z.object({

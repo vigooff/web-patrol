@@ -6,7 +6,8 @@ import {
   Play, Square, ScanLine, CheckCircle2,
   Circle, MapPin, AlertCircle, Navigation,
 } from 'lucide-react';
-import { watchPosition, clearWatch } from '@/lib/native/geolocation';
+import { watchPosition, clearWatch, getVerifiedPosition } from '@/lib/native/geolocation';
+import { isNativePlatform } from '@/lib/utils/platform';
 import QrScanButton from '@/components/patrol/QrScanButton';
 
 interface Location {
@@ -67,6 +68,23 @@ const REASON_TEXT: Record<string, string> = {
   invalid_scan:  'Ada scan di luar jarak titik checkpoint.',
 };
 
+// Posisi baru + tanda lokasi palsu untuk mulai patroli dan scan
+async function verifiedLocation() {
+  try {
+    const pos = await getVerifiedPosition();
+    return {
+      latitude:  pos.coords.latitude,
+      longitude: pos.coords.longitude,
+      device_info: {
+        is_mock_location: pos.isMockLocation ?? false,
+        source:           isNativePlatform() ? 'app' : 'web',
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Jarak dua titik GPS dalam meter (haversine)
 function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: number) {
   const R = 6371000;
@@ -113,6 +131,9 @@ function MessageBox({ message }: { message: Msg }) {
 
 export default function EmployeePatrolPage() {
   const { data: locations } = useFetch<Location[]>('/api/v1/locations');
+
+  const { data: access } = useFetch<{ web_allowed: boolean }>('/api/v1/attendance/access');
+  const webBlocked = !!access && !access.web_allowed && !isNativePlatform();
 
   const [phase,       setPhase]       = useState<Phase>('idle');
   const [patrol,      setPatrol]      = useState<PatrolSession | null>(null);
@@ -274,13 +295,18 @@ export default function EmployeePatrolPage() {
     setMessage(null);
 
     try {
+      const loc = await verifiedLocation();
+      if (!loc) {
+        setMessage({ type: 'error', text: 'Gagal membaca GPS. Pastikan lokasi aktif, lalu coba lagi.' });
+        return;
+      }
+
       const res = await fetch('/api/v1/patrols/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           location_id: defaultLoc.id,
-          latitude:    currentPos.lat,
-          longitude:   currentPos.lng,
+          ...loc,
         }),
       });
       const data = await res.json();
@@ -322,23 +348,22 @@ export default function EmployeePatrolPage() {
     const code = (codeOverride ?? qrInput).trim();
     if (!patrol || !code || isLoading) return;
 
-    const pos = currentPosRef.current;
-    if (!pos) {
-      setMessage({ type: 'error', text: 'GPS belum siap, tunggu sebentar lalu coba lagi' });
-      return;
-    }
-
     setIsLoading(true);
     setMessage(null);
 
     try {
+      const loc = await verifiedLocation();
+      if (!loc) {
+        setMessage({ type: 'error', text: 'Gagal membaca GPS. Pastikan lokasi aktif, lalu coba lagi.' });
+        return;
+      }
+
       const res = await fetch(`/api/v1/patrols/${patrol.id}/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          qr_code:   code,
-          latitude:  pos.lat,
-          longitude: pos.lng,
+          qr_code: code,
+          ...loc,
         }),
       });
       const data = await res.json();
@@ -686,6 +711,26 @@ export default function EmployeePatrolPage() {
   }
 
   // --- PHASE: IDLE ---
+  if (webBlocked) {
+    return (
+      <div>
+        <h1 className="text-xl font-extrabold mb-6">Patroli</h1>
+        <div className="flex items-start gap-2 px-4 py-4 rounded-2xl" style={{ background: WARN_BG }}>
+          <AlertCircle size={15} color={WARN_TEXT} className="shrink-0 mt-0.5" />
+          <div>
+            <p className="text-xs font-bold" style={{ color: WARN_TEXT }}>
+              Patroli hanya lewat aplikasi Android
+            </p>
+            <p className="text-xs mt-0.5" style={{ color: WARN_TEXT }}>
+              Akun Anda belum diizinkan patroli lewat browser. Gunakan aplikasi Android, atau minta
+              admin mengaktifkan izin via browser (mis. untuk pengguna iPhone).
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className="text-xl font-extrabold mb-1">Patroli</h1>

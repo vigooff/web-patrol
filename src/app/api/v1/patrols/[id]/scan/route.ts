@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { patrols, patrol_logs, patrol_checkpoints } from '@/db/schema';
 import { scanCheckpointSchema } from '@/lib/validations';
 import { requireAuth } from '@/lib/utils/auth-guard';
+import { rejectWebIfNotAllowed } from '@/lib/utils/web-attendance';
 import { haversineDistance } from '@/lib/utils/geo';
 import { eq, and } from 'drizzle-orm';
 
@@ -26,7 +27,17 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
 
-    const { qr_code, latitude, longitude, photo_url } = parsed.data;
+    const { qr_code, latitude, longitude, photo_url, device_info } = parsed.data;
+
+    const webDenied = await rejectWebIfNotAllowed(session!.user.id, device_info, 'Patroli');
+    if (webDenied) return webDenied;
+
+    if (device_info?.is_mock_location) {
+      return NextResponse.json(
+        { success: false, error: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS, lalu coba lagi.' },
+        { status: 422 },
+      );
+    }
 
     // Pastikan sesi patroli milik user ini dan masih berjalan
     const [patrol] = await db

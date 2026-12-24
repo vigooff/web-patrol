@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { patrols, locations } from '@/db/schema';
 import { startPatrolSchema } from '@/lib/validations';
 import { requireAuth } from '@/lib/utils/auth-guard';
+import { rejectWebIfNotAllowed } from '@/lib/utils/web-attendance';
 import { validateGeofence } from '@/lib/utils/geo';
 import { eq, and } from 'drizzle-orm';
 
@@ -22,7 +23,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { location_id, latitude, longitude } = parsed.data;
+    const { location_id, latitude, longitude, device_info } = parsed.data;
+
+    const webDenied = await rejectWebIfNotAllowed(session!.user.id, device_info, 'Patroli');
+    if (webDenied) return webDenied;
+
+    if (device_info?.is_mock_location) {
+      return NextResponse.json(
+        { success: false, error: 'Lokasi palsu terdeteksi. Matikan aplikasi fake GPS, lalu coba lagi.' },
+        { status: 422 },
+      );
+    }
 
     // Multi-tenant: lokasi harus milik company user dan masih aktif
     const [location] = await db

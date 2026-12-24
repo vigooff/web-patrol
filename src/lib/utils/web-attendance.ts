@@ -11,6 +11,7 @@ import { users } from '@/db/schema';
 export async function rejectWebIfNotAllowed(
   userId: string,
   device_info?: { source?: 'app' | 'web' },
+  activity: 'Absen' | 'Patroli' = 'Absen',
 ) {
   if (device_info?.source === 'app') return null;
 
@@ -26,7 +27,7 @@ export async function rejectWebIfNotAllowed(
     {
       success: false,
       error:
-        'Absen lewat browser tidak diizinkan untuk akun Anda. Gunakan aplikasi Android, atau minta admin mengaktifkan izin absen via browser.',
+        `${activity} lewat browser tidak diizinkan untuk akun Anda. Gunakan aplikasi Android, atau minta admin mengaktifkan izin via browser.`,
     },
     { status: 403 },
   );

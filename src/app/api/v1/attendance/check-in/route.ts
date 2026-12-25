@@ -1,3 +1,5 @@
+import { isOwnPhoto } from '@/lib/storage/photo-path';
+import { loadPhoto } from '@/lib/storage/photos';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { attendances, locations } from '@/db/schema';
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { location_id, latitude, longitude, photo_base64, device_info } = parsed.data;
+    const { location_id, latitude, longitude, photo_url, device_info } = parsed.data;
     const today = todayWIB();
 
     const webDenied = await rejectWebIfNotAllowed(session.user.id, device_info);
@@ -124,9 +126,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 7. Upload foto (TODO: ganti dengan storage provider seperti S3/Cloudinary)
-    // const photoUrl = await uploadPhoto(photo_base64);
-    const photoUrl = '/uploads/placeholder.jpg'; // placeholder sementara
+    // 7. Hanya terima foto yang ada di folder pegawai ini
+    if (
+      !photo_url ||
+      !isOwnPhoto(photo_url, session!.user.company_id, session!.user.id) ||
+      !(await loadPhoto(photo_url.replace('/api/v1/photos/', '')))
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Selfie wajib diambil sebelum check-in' },
+        { status: 400 },
+      );
+    }
+    const photoUrl = photo_url;
 
     // 8. Simpan attendance, tetap simpan meski mencurigakan, tapi flag is_fake_gps
     const [attendance] = await db

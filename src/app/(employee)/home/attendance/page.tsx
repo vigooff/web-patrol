@@ -71,7 +71,6 @@ export default function EmployeeAttendancePage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [message, setMessage]           = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [currentPos, setCurrentPos]     = useState<BridgePosition | null>(null);
-  const [photoBase64, setPhotoBase64]   = useState<string>('placeholder');
   const [photoUrl,    setPhotoUrl]      = useState<string>('');
   const [selectedLocId, setSelectedLocId] = useState<string | null>(null); // null = otomatis terdekat
 
@@ -176,7 +175,7 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
           location_id:  defaultLoc.id,
           latitude:     pos.coords.latitude,
           longitude:    pos.coords.longitude,
-          photo_base64: photoBase64,
+          photo_url:    photoUrl || undefined,
           device_info: {
             is_mock_location: pos.isMockLocation ?? false,
             accuracy_meters:  pos.coords.accuracy,
@@ -418,18 +417,18 @@ const radiusOfLoc = defaultLoc?.radius_meters ?? 100;
             <div className="mb-4 w-full">
               <PhotoCapture
                 label="Ambil Selfie untuk Check-in"
+                facing="user"
                 onPhotoReady={(url) => setPhotoUrl(url)}
-                onPhotoBase64={(b64) => setPhotoBase64(b64)}
               />
             </div>
             <button
               onClick={handleCheckIn}
-              disabled={isProcessing || !currentPos}
+              disabled={isProcessing || !currentPos || !photoUrl}
               className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-sm font-bold text-white disabled:opacity-60"
               style={{ background: 'var(--accent-black)' }}
             >
               <Camera size={17} />
-              {isProcessing ? 'Memproses...' : 'Check-in Sekarang'}
+              {isProcessing ? 'Memproses...' : photoUrl ? 'Check-in Sekarang' : 'Ambil selfie dulu'}
             </button>
           </>
         )}

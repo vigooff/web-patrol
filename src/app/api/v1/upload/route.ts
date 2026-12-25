@@ -1,88 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/utils/auth-guard';
-import { writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
 import { randomUUID } from 'crypto';
+import { requireAuth } from '@/lib/utils/auth-guard';
+import { savePhoto } from '@/lib/storage/photos';
+import { detectImage } from '@/lib/storage/photo-path';
 
-// POST — upload foto (base64 atau multipart form-data)
-// Menyimpan ke /public/uploads/ dan return URL yang bisa diakses browser
+const MAKS = 4 * 1024 * 1024;
+
+const gagal = (error: string, status: number) =>
+  NextResponse.json({ success: false, error }, { status });
+
+// POST — upload foto (multipart). Disimpan privat per perusahaan dan pegawai.
 export async function POST(req: NextRequest) {
   const { session, error } = await requireAuth(req);
   if (error) return error;
 
   try {
-    const contentType = req.headers.get('content-type') ?? '';
-    let buffer: Buffer;
-    let extension = 'jpg';
+    const file = (await req.formData()).get('file');
+    if (!(file instanceof File)) return gagal('File wajib disertakan', 400);
+    if (file.size > MAKS) return gagal('Ukuran file maksimal 4MB', 413);
 
-    if (contentType.includes('application/json')) {
-      // Mode base64
-      const body = await req.json();
-      const base64 = body.photo_base64 as string;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const ext = detectImage(buffer);
+    if (!ext) return gagal('File harus berupa foto JPG, PNG, atau WEBP', 415);
 
-      if (!base64) {
-        return NextResponse.json(
-          { success: false, error: 'Field photo_base64 wajib diisi' },
-          { status: 400 },
-        );
-      }
+    const key = `${session!.user.company_id}/${session!.user.id}/${randomUUID()}.${ext}`;
+    await savePhoto(key, buffer);
 
-      // Strip data URL prefix kalau ada: "data:image/jpeg;base64,..."
-      const base64Data = base64.includes(',') ? base64.split(',')[1] : base64;
-      const mimeMatch  = base64.match(/data:([^;]+);/);
-      if (mimeMatch?.[1]?.includes('png')) extension = 'png';
-
-      buffer = Buffer.from(base64Data, 'base64');
-
-    } else if (contentType.includes('multipart/form-data')) {
-      // Mode file upload
-      const formData = await req.formData();
-      const file     = formData.get('file') as File | null;
-
-      if (!file) {
-        return NextResponse.json(
-          { success: false, error: 'File wajib disertakan' },
-          { status: 400 },
-        );
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        return NextResponse.json(
-          { success: false, error: 'Ukuran file maksimal 5MB' },
-          { status: 413 },
-        );
-      }
-
-      extension = file.name.split('.').pop() ?? 'jpg';
-      buffer    = Buffer.from(await file.arrayBuffer());
-
-    } else {
-      return NextResponse.json(
-        { success: false, error: 'Content-Type harus application/json atau multipart/form-data' },
-        { status: 415 },
-      );
-    }
-
-    // Simpan ke /public/uploads/YYYY-MM/filename.ext
-    const dateFolder = new Date().toISOString().slice(0, 7); // "2026-06"
-    const uploadDir  = join(process.cwd(), 'public', 'uploads', dateFolder);
-
-    await mkdir(uploadDir, { recursive: true });
-
-    const filename = `${randomUUID()}.${extension}`;
-    const filepath = join(uploadDir, filename);
-
-    await writeFile(filepath, buffer);
-
-    const url = `/uploads/${dateFolder}/${filename}`;
-
-    return NextResponse.json({ success: true, data: { url } }, { status: 201 });
-
+    return NextResponse.json({ success: true, data: { url: `/api/v1/photos/${key}` } }, { status: 201 });
   } catch (err) {
     console.error('[upload] error:', err);
-    return NextResponse.json(
-      { success: false, error: 'Gagal menyimpan foto' },
-      { status: 500 },
-    );
+    return gagal('Gagal menyimpan foto', 500);
   }
 }

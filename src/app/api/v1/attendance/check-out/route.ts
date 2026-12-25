@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { attendance_id, latitude, longitude, photo_base64, notes, device_info } = parsed.data;
+    const { attendance_id, latitude, longitude, notes, device_info } = parsed.data;
 
     const webDenied = await rejectWebIfNotAllowed(session.user.id, device_info);
     if (webDenied) return webDenied;
@@ -117,8 +117,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const photoUrl = photo_base64 ? '/uploads/placeholder.jpg' : undefined;
-
     // Hitung total jam kerja
     const checkOutTime = new Date();
     const checkInTime  = existing.check_in_time ? new Date(existing.check_in_time) : checkOutTime;
@@ -133,7 +131,6 @@ export async function POST(req: NextRequest) {
         check_out_time:  checkOutTime,
         check_out_lat:   String(latitude),
         check_out_lng:   String(longitude),
-        check_out_photo: photoUrl,
         work_hours:      workHours.toFixed(2),
         overtime_hours:  overtimeHours.toFixed(2),
         notes:           notes ?? existing.notes,

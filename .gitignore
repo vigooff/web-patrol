@@ -60,3 +60,7 @@ android/keystore.properties
 
 # File akun lokal
 List akun patrol app.txt
+
+# foto lokal (privat)
+/.data/
+/public/uploads/

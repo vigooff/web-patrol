@@ -1,3 +1,4 @@
+import { isOwnPhoto } from '@/lib/storage/photo-path';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { sos_reports, users } from '@/db/schema';
@@ -28,6 +29,10 @@ export async function POST(req: NextRequest) {
     }
 
         const { category, description, latitude, longitude, photo_url } = parsed.data;
+
+        if (photo_url && !isOwnPhoto(photo_url, session!.user.company_id, session!.user.id)) {
+          return NextResponse.json({ success: false, error: 'Foto tidak valid' }, { status: 400 });
+        }
 
     // location_id dari klien sengaja diabaikan: selalu diturunkan server dari koordinat
     const location_id = await resolveSosLocationId({

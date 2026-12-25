@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PHOTO_URL_RE } from '@/lib/storage/photo-path';
 
 // ─────────────────────────────────────────
 // SHARED
@@ -56,7 +57,7 @@ export const checkInSchema = z.object({
   location_id:   uuidSchema,
   latitude:      z.number().min(-90).max(90),
   longitude:     z.number().min(-180).max(180),
-  photo_base64:  z.string().min(1, 'Foto wajib diisi'),
+  photo_url:     z.string().regex(PHOTO_URL_RE, 'Alamat foto tidak valid').optional(),
   device_info: z.object({
     is_mock_location: z.boolean().default(false),
     accuracy_meters:  z.number().default(0),
@@ -68,7 +69,6 @@ export const checkOutSchema = z.object({
   attendance_id: uuidSchema,
   latitude:      z.number().min(-90).max(90),
   longitude:     z.number().min(-180).max(180),
-  photo_base64:  z.string().optional(),
   notes:         z.string().max(500).optional(),
   device_info: z.object({
     is_mock_location: z.boolean().default(false),
@@ -94,7 +94,7 @@ export const scanCheckpointSchema = z.object({
   qr_code:   z.string().min(1),
   latitude:  z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  photo_url: z.string().url().optional(),
+  photo_url: z.string().regex(PHOTO_URL_RE, 'Alamat foto tidak valid').optional(),
   device_info: z.object({
     is_mock_location: z.boolean().default(false),
     source:           z.enum(['app', 'web']).default('web'),
@@ -115,7 +115,7 @@ export const trackBatchSchema = z.object({
 export const createActivitySchema = z.object({
   title:       z.string().min(2).max(255),
   description: z.string().max(2000).optional(),
-  photo_url:   z.string().url().optional(),
+  photo_url:   z.string().regex(PHOTO_URL_RE, 'Alamat foto tidak valid').optional(),
   location_id: uuidSchema.optional(),
   latitude:    z.number().min(-90).max(90).optional(),
   longitude:   z.number().min(-180).max(180).optional(),
@@ -148,7 +148,7 @@ export const createSosSchema = z.object({
   description: z.string().max(2000).optional(),
   latitude:    z.number().min(-90).max(90),
   longitude:   z.number().min(-180).max(180),
-  photo_url:   z.string().url().optional(),
+  photo_url:   z.string().regex(PHOTO_URL_RE, 'Alamat foto tidak valid').optional(),
   location_id: uuidSchema.optional(),
 });
 

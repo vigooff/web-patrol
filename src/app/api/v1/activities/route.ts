@@ -1,3 +1,4 @@
+import { isOwnPhoto } from '@/lib/storage/photo-path';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { activities, users } from '@/db/schema';
@@ -60,6 +61,10 @@ export async function POST(req: NextRequest) {
     }
 
     const { title, description, photo_url, location_id, latitude, longitude } = parsed.data;
+
+    if (photo_url && !isOwnPhoto(photo_url, session!.user.company_id, session!.user.id)) {
+      return NextResponse.json({ success: false, error: 'Foto tidak valid' }, { status: 400 });
+    }
 
     const [activity] = await db
       .insert(activities)

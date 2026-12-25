@@ -8,15 +8,21 @@ import { companies, roles, users } from '../src/db/schema';
 import { auth } from '../src/lib/auth';
 import { eq } from 'drizzle-orm';
 
+function wajib(nama: string): string {
+  const nilai = process.env[nama];
+  if (!nilai) throw new Error(`Env ${nama} belum diisi`);
+  return nilai;
+}
+
 const SEED_COMPANY = {
-  name: 'Macrosoft',
-  code: 'MCS-01',
+  name: wajib('SEED_COMPANY_NAME'),
+  code: wajib('SEED_COMPANY_CODE'),
 };
 
 const SEED_SUPERADMIN = {
-  name: 'Vigo',
-  email: 'vigo@mail.co',
-  password: 'vigo12345',
+  name: wajib('SEED_ADMIN_NAME'),
+  email: wajib('SEED_ADMIN_EMAIL'),
+  password: wajib('SEED_ADMIN_PASSWORD'),
 };
 
 async function seed() {
@@ -100,7 +106,6 @@ async function seed() {
   console.log(`✅ User superadmin dibuat: ${SEED_SUPERADMIN.email}`);
   console.log('\n✨ Seeding selesai! Kamu sekarang bisa login dengan:');
   console.log(`   Email    : ${SEED_SUPERADMIN.email}`);
-  console.log(`   Password : ${SEED_SUPERADMIN.password}`);
 }
 
 seed()

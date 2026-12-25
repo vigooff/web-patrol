@@ -17,6 +17,14 @@ const registerCompanySchema = z.object({
 // Ini SATU-SATUNYA cara membuat user tanpa sesi admin yang sudah ada
 // (selain seed script), karena endpoint ini publik (tidak butuh auth).
 export async function POST(req: NextRequest) {
+  // Tertutup secara default; buka hanya dengan ALLOW_COMPANY_REGISTRATION=true
+  if (process.env.ALLOW_COMPANY_REGISTRATION !== 'true') {
+    return NextResponse.json(
+      { success: false, error: 'Pendaftaran perusahaan sedang ditutup' },
+      { status: 403 },
+    );
+  }
+
   try {
     const body   = await req.json();
     const parsed = registerCompanySchema.safeParse(body);

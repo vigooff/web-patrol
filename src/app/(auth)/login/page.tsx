@@ -156,12 +156,6 @@ export default function LoginPage() {
           </form>
         </div>
 
-        <p className="text-center text-sm mt-6" style={{ color: 'var(--text-secondary)' }}>
-          Belum punya akun?{' '}
-          <Link href="/register" className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-            Daftar perusahaan baru
-          </Link>
-        </p>
       </div>
     </div>
   );

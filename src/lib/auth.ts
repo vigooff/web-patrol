@@ -22,6 +22,10 @@ export const auth = betterAuth({
     },
   },
 
+  // Ditutup dari HTTP: field company_id, role_id, is_active bisa diisi bebas lewat
+  // endpoint ini. Panggilan server (auth.api.signUpEmail) tetap jalan.
+  disabledPaths: ['/sign-up/email', '/update-user'],
+
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

@@ -1,7 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, Upload, X, CheckCircle2 } from 'lucide-react';
+import { Camera, X, CheckCircle2 } from 'lucide-react';
+import { SelfieCamera } from '@/components/ui/SelfieCamera';
+import { ensureCameraPermission, PESAN_IZIN_KAMERA } from '@/lib/native/camera';
 
 interface PhotoCaptureProps {
   onPhotoReady: (url: string) => void;
@@ -27,10 +29,23 @@ export function PhotoCapture({ onPhotoReady, label = 'Ambil Foto Bukti', facing 
   const [isLoading, setIsLoading] = useState(false);
   const [isDone,    setIsDone]    = useState(false);
 
-  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const [showSelfie, setShowSelfie] = useState(false);
 
+  async function bukaKamera() {
+    if (!(await ensureCameraPermission())) {
+      alert(PESAN_IZIN_KAMERA);
+      return;
+    }
+    if (facing === 'user') setShowSelfie(true);
+    else inputRef.current?.click();
+  }
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) upload(file);
+  }
+
+  async function upload(file: File) {
     setIsLoading(true);
 
     try {
@@ -70,12 +85,19 @@ export function PhotoCapture({ onPhotoReady, label = 'Ambil Foto Bukti', facing 
 
   return (
     <div>
+      {showSelfie && (
+        <SelfieCamera
+          onCapture={(file) => { setShowSelfie(false); upload(file); }}
+          onClose={() => setShowSelfie(false)}
+        />
+      )}
+
       {/* Input file tersembunyi — trigger kamera di mobile, file picker di desktop */}
       <input
         ref={inputRef}
         type="file"
         accept="image/*"
-        capture={facing} // browser HP mengikuti ini; aplikasi kamera Android belum tentu
+        capture={facing}
         onChange={handleFileChange}
         className="hidden"
       />
@@ -111,7 +133,7 @@ export function PhotoCapture({ onPhotoReady, label = 'Ambil Foto Bukti', facing 
         </div>
       ) : (
         <button
-          onClick={() => inputRef.current?.click()}
+          onClick={bukaKamera}
           className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-sm font-semibold border-2 border-dashed"
           style={{
             background:   'var(--bg-card-soft)',

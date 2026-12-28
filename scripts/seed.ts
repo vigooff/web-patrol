@@ -71,6 +71,21 @@ async function seed() {
     console.log(`ℹ️  Role superadmin sudah ada, dilewati`);
   }
 
+  // Role pegawai: tanpa ini dropdown "Tambah Pegawai" di dashboard kosong
+  const companyRoles = await db.select().from(roles).where(eq(roles.company_id, company.id));
+  if (!companyRoles.some((r) => r.slug === 'employee')) {
+    await db.insert(roles).values({
+      company_id: company.id,
+      name: 'Pegawai',
+      slug: 'employee',
+      permissions: [
+        'attendance.create', 'patrol.create', 'sos.create',
+        'activities.create', 'leaves.create',
+      ],
+    });
+    console.log('✅ Role dibuat: Pegawai');
+  }
+
   // 3. Cek apakah user sudah ada
   const existingUser = (
     await db.select().from(users).where(eq(users.email, SEED_SUPERADMIN.email)).limit(1)

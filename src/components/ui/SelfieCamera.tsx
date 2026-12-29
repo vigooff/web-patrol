@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PESAN_IZIN_KAMERA } from '@/lib/native/camera';
+import { kanvasKeJpeg } from '@/lib/utils/image';
 
 interface SelfieCameraProps {
   onCapture: (file: File) => void;
@@ -13,6 +14,7 @@ export function SelfieCamera({ onCapture, onClose }: SelfieCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const sudahJepret = useRef(false); // cegah ketuk dobel = upload dobel
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -42,18 +44,15 @@ export function SelfieCamera({ onCapture, onClose }: SelfieCameraProps) {
 
   function jepret() {
     const video = videoRef.current;
-    if (!video?.videoWidth) return;
+    if (!video?.videoWidth || sudahJepret.current) return;
+    sudahJepret.current = true;
 
     const skala = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
     const kanvas = document.createElement('canvas');
     kanvas.width = Math.round(video.videoWidth * skala);
     kanvas.height = Math.round(video.videoHeight * skala);
     kanvas.getContext('2d')!.drawImage(video, 0, 0, kanvas.width, kanvas.height);
-    kanvas.toBlob(
-      (blob) => blob && onCapture(new File([blob], 'selfie.jpg', { type: 'image/jpeg' })),
-      'image/jpeg',
-      0.8,
-    );
+    onCapture(new File([kanvasKeJpeg(kanvas)], 'selfie.jpg', { type: 'image/jpeg' }));
   }
 
   return (

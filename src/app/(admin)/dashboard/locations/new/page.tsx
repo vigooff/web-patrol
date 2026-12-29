@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { Topbar } from '@/components/layout/Topbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useSession } from '@/lib/auth-client';
+import { pesanError } from '@/lib/utils/pesan-error';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import Link from 'next/link';
 
@@ -41,19 +42,19 @@ export default function NewLocationPage() {
     radius: 100,
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [kodeManual, setKodeManual] = useState(false);
   const [errorMsg, setErrorMsg]   = useState('');
 
   function update(field: keyof typeof form, value: string) {
     setForm((f) => ({ ...f, [field]: value }));
-    // Auto-generate kode dari nama (uppercase, spasi → strip)
-    if (field === 'name' && !form.code) {
+    // Kode mengikuti nama sampai admin mengubah kodenya sendiri
+    if (field === 'name' && !kodeManual) {
       const autoCode = value
         .toUpperCase()
-        .replace(/[^A-Z0-9]/g, '-')
-        .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 10);
-      setForm((f) => ({ ...f, name: value, code: autoCode }));
+        .replace(/[^A-Z0-9]+/g, '-')
+        .slice(0, 10)
+        .replace(/^-|-$/g, '');
+      setForm((f) => ({ ...f, code: autoCode }));
     }
   }
 
@@ -65,8 +66,8 @@ export default function NewLocationPage() {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!form.name || !form.code) {
-      setErrorMsg('Nama dan kode lokasi wajib diisi');
+    if (form.name.length < 2 || form.code.length < 2) {
+      setErrorMsg('Nama dan kode lokasi minimal 2 karakter');
       return;
     }
 
@@ -89,7 +90,7 @@ export default function NewLocationPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setErrorMsg(data.error ?? 'Gagal menyimpan lokasi');
+        setErrorMsg(pesanError(data.error, 'Gagal menyimpan lokasi'));
         return;
       }
 
@@ -154,7 +155,10 @@ export default function NewLocationPage() {
                   <input
                     type="text"
                     value={form.code}
-                    onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                    onChange={(e) => {
+                      setKodeManual(e.target.value !== '');
+                      setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }));
+                    }}
                     placeholder="contoh: GPS-SUB-01"
                     className="w-full px-4 py-3.5 rounded-2xl text-sm outline-none font-mono placeholder:text-[var(--text-muted)]"
                     style={{ background: 'var(--bg-card-soft)' }}

@@ -1,5 +1,6 @@
 'use client';
 
+import { pesanError } from '@/lib/utils/pesan-error';
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -77,7 +78,7 @@ export default function LocationDetailPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error ?? 'Gagal menyimpan');
+        setErrorMsg(pesanError(data.error, 'Gagal menyimpan'));
         return;
       }
       setLocation(data.data);

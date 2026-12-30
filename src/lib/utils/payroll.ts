@@ -1,6 +1,7 @@
 import { db } from '@/db';
 import { attendances, payroll_components, users, positions } from '@/db/schema';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
+import { isForgottenCheckOut } from '@/lib/utils/attendance';
 
 /**
  * Kalkulasi gaji bulanan untuk satu user.
@@ -46,8 +47,9 @@ export async function calculateMonthlyPayroll(
     .reduce((sum, c) => sum + Number(c.amount), 0);
 
   // 3. Hitung rekap absensi bulan ini
-  const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-  const endDate   = `${year}-${String(month).padStart(2, '0')}-31`;
+const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+const lastDay = new Date(year, month, 0).getDate();
+const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
   const monthAttendances = await db
     .select()
@@ -65,10 +67,13 @@ export async function calculateMonthlyPayroll(
   const leaveDays   = monthAttendances.filter((a) => a.status === 'leave').length;
   const absentDays  = monthAttendances.filter((a) => a.status === 'absent').length;
 
-  const totalOvertimeHours = monthAttendances.reduce(
-    (sum, a) => sum + Number(a.overtime_hours ?? 0),
-    0,
-  );
+ const totalOvertimeHours = monthAttendances.reduce(
+  (sum, a) => {
+    if (isForgottenCheckOut(a)) return sum;
+    return sum + Number(a.overtime_hours ?? 0);
+  },
+  0,
+);
 
   // 4. Hitung lembur (rate per jam = base_salary / 173 jam kerja standar/bulan)
   const baseSalary   = Number(position.base_salary ?? 0);

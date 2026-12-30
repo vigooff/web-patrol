@@ -6,8 +6,8 @@ import dynamic from 'next/dynamic';
 import { Topbar } from '@/components/layout/Topbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useSession } from '@/lib/auth-client';
-import { ArrowLeft, Pencil, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { ArrowLeft, Pencil, Save, Trash2, QrCode } from 'lucide-react';
 
 const LocationPicker = dynamic(() => import('@/components/maps/LocationPicker'), { ssr: false });
 
@@ -113,36 +113,50 @@ export default function LocationDetailPage() {
         title={isEditing ? 'Edit Lokasi' : location.name}
         description={`Kode: ${location.code}`}
         action={
-          <div className="flex gap-2">
-            <Link
-              href="/dashboard/locations"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
-              style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
-            >
-              <ArrowLeft size={16} />
-              Kembali
-            </Link>
-            {!isEditing ? (
-              <button
-                onClick={() => setIsEditing(true)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ background: 'var(--accent-black)' }}
-              >
-                <Pencil size={15} />
-                Edit
-              </button>
-            ) : (
-              <button
-                onClick={handleSave}
-                disabled={isSaving}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-60"
-                style={{ background: 'var(--accent-black)' }}
-              >
-                <Save size={15} />
-                {isSaving ? 'Menyimpan...' : 'Simpan'}
-              </button>
-            )}
-          </div>
+         
+<div className="flex flex-wrap gap-2">
+  <Link
+    href="/dashboard/locations"
+    className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
+    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
+  >
+    <ArrowLeft size={16} />
+    Kembali
+  </Link>
+
+  {!isEditing && (
+    <Link
+      href={`/dashboard/locations/${id}/checkpoints`}
+      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
+      style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
+    >
+      <QrCode size={16} />
+      Kelola Checkpoint
+    </Link>
+  )}
+
+  {!isEditing ? (
+    <button
+      onClick={() => setIsEditing(true)}
+      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
+      style={{ background: 'var(--accent-black)' }}
+    >
+      <Pencil size={15} />
+      Edit
+    </button>
+  ) : (
+    <button
+      onClick={handleSave}
+      disabled={isSaving}
+      className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-60"
+      style={{ background: 'var(--accent-black)' }}
+    >
+      <Save size={15} />
+      {isSaving ? 'Menyimpan...' : 'Simpan'}
+    </button>
+  )}
+</div>
+
         }
       />
 

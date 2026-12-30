@@ -1,7 +1,7 @@
 import { isOwnPhoto } from '@/lib/storage/photo-path';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { sos_reports, users } from '@/db/schema';
+import { sos_reports, users, locations } from '@/db/schema';
 import { createSosSchema } from '@/lib/validations';
 import { requireAuthWithRole } from '@/lib/utils/auth-guard';
 import { auth } from '@/lib/auth';
@@ -83,31 +83,45 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const statusParam = searchParams.get('status'); // ex: "open"
+    const statusParam = searchParams.get('status');
 
-    const conditions = [eq(users.company_id, session!.user.company_id)];
-    if (statusParam) conditions.push(eq(sos_reports.status, statusParam));
+    const conditions = [
+      eq(users.company_id, session!.user.company_id),
+    ];
+
+    if (statusParam) {
+      conditions.push(eq(sos_reports.status, statusParam));
+    }
 
     const reports = await db
       .select({
-        id:            sos_reports.id,
-        user_id:       sos_reports.user_id,
+        id: sos_reports.id,
+        user_id: sos_reports.user_id,
         reporter_name: users.name,
-        category:      sos_reports.category,
-        description:   sos_reports.description,
-        latitude:      sos_reports.latitude,
-        longitude:     sos_reports.longitude,
-        photo_url:     sos_reports.photo_url,
-        status:        sos_reports.status,
-        reported_at:   sos_reports.reported_at,
+        location_id: sos_reports.location_id,
+        location_name: locations.name,
+        category: sos_reports.category,
+        description: sos_reports.description,
+        latitude: sos_reports.latitude,
+        longitude: sos_reports.longitude,
+        photo_url: sos_reports.photo_url,
+        status: sos_reports.status,
+        resolution: sos_reports.resolution,
+        reported_at: sos_reports.reported_at,
       })
       .from(sos_reports)
       .innerJoin(users, eq(sos_reports.user_id, users.id))
+      .leftJoin(
+        locations,
+        and(
+          eq(sos_reports.location_id, locations.id),
+          eq(locations.company_id, session!.user.company_id),
+        ),
+      )
       .where(and(...conditions))
       .orderBy(desc(sos_reports.reported_at));
 
     return NextResponse.json({ success: true, data: reports });
-
   } catch (error) {
     console.error('[sos] error:', error);
     return NextResponse.json(

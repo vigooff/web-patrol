@@ -32,6 +32,7 @@ export const createUserSchema = z.object({
   phone:       z.string().max(20).optional(),
   address:     z.string().max(500).optional(),
   join_date:   z.string().date().optional(), // "2026-01-01"
+  allow_web_attendance: z.boolean().optional(),
 });
 
 export const updateUserSchema = createUserSchema.partial().omit({ password: true });

@@ -14,15 +14,16 @@ export async function GET(req: NextRequest) {
   try {
     const allUsers = await db
       .select({
-        id:          users.id,
-        name:        users.name,
-        email:       users.email,
+        id: users.id,
+        name: users.name,
+        email: users.email,
         employee_id: users.employee_id,
-        phone:       users.phone,
-        is_active:   users.is_active,
-        role_id:     users.role_id,
+        phone: users.phone,
+        is_active: users.is_active,
+        allow_web_attendance: users.allow_web_attendance,
+        role_id: users.role_id,
         position_id: users.position_id,
-        join_date:   users.join_date,
+        join_date: users.join_date,
       })
       .from(users)
       .where(eq(users.company_id, session!.user.company_id));
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   if (error) return error;
 
   try {
-    const body   = await req.json();
+    const body = await req.json();
     const parsed = createUserSchema.safeParse(body);
 
     if (!parsed.success) {

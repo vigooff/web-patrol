@@ -14,17 +14,18 @@ interface AttendanceRecord {
   check_in_time: string | null;
   check_out_time: string | null;
   is_fake_gps: boolean;
+  is_forgotten_checkout: boolean;
   user_id: string;
 }
 
 const statusMap: Record<string, { label: string; bg: string; text: string }> = {
-  present: { label: 'Hadir',  bg: 'var(--status-success-bg)', text: 'var(--status-success-text)' },
-  sick:    { label: 'Sakit',  bg: 'var(--status-warning-bg)', text: 'var(--status-warning-text)' },
-  leave:   { label: 'Izin',   bg: 'var(--status-info-bg)',    text: 'var(--status-info-text)' },
-  absent:  { label: 'Alpa',   bg: 'var(--status-danger-bg)',  text: 'var(--status-danger-text)' },
+  present: { label: 'Hadir', bg: 'var(--status-success-bg)', text: 'var(--status-success-text)' },
+  sick: { label: 'Sakit', bg: 'var(--status-warning-bg)', text: 'var(--status-warning-text)' },
+  leave: { label: 'Izin', bg: 'var(--status-info-bg)', text: 'var(--status-info-text)' },
+  absent: { label: 'Alpa', bg: 'var(--status-danger-bg)', text: 'var(--status-danger-text)' },
 };
 
-const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 function formatTime(ts: string | null) {
   if (!ts) return '-';
@@ -48,6 +49,33 @@ export default function AttendancePage() {
     if (month === 12) { setMonth(1); setYear((y) => y + 1); }
     else setMonth((m) => m + 1);
   }
+  async function handleExport() {
+    try {
+      const response = await fetch(
+        `/api/v1/reports/attendance?month=${month}&year=${year}`,
+        { credentials: 'include' },
+      );
+
+      if (!response.ok) {
+        throw new Error('Gagal mengunduh laporan presensi');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = `presensi-${year}-${String(month).padStart(2, '0')}.xlsx`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal mengunduh laporan');
+    }
+  }
 
   return (
     <div>
@@ -56,7 +84,11 @@ export default function AttendancePage() {
         title="Rekapitulasi Presensi"
         description="Pantau kehadiran seluruh pegawai"
         action={
-          <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
+            style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}
+          >
             <Download size={15} />Export
           </button>
         }
@@ -96,7 +128,18 @@ export default function AttendancePage() {
                     <td className="px-6 py-4 font-semibold">{row.date}</td>
                     <td className="px-6 py-4 font-mono text-xs">{formatTime(row.check_in_time)}</td>
                     <td className="px-6 py-4 font-mono text-xs">{formatTime(row.check_out_time)}</td>
-                    <td className="px-6 py-4"><StatusBadge label={s.label} bg={s.bg} text={s.text} /></td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <StatusBadge label={s.label} bg={s.bg} text={s.text} />
+                        {row.is_forgotten_checkout && (
+                          <StatusBadge
+                            label="Perlu Ditinjau"
+                            bg="var(--status-warning-bg)"
+                            text="var(--status-warning-text)"
+                          />
+                        )}
+                      </div>
+                    </td>
                     <td className="px-6 py-4">
                       {row.is_fake_gps && (
                         <StatusBadge label="Curiga" bg="var(--status-danger-bg)" text="var(--status-danger-text)" />

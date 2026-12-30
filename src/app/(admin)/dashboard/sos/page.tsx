@@ -4,11 +4,13 @@ import { Topbar } from '@/components/layout/Topbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useFetch } from '@/lib/hooks/useFetch';
 import { Flame, Car, ShieldAlert, HeartPulse, MapPin, Clock, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface SosReport {
   id: string;
   user_id: string;
+  location_id: string | null;
+  location_name: string | null;
   category: string;
   description: string | null;
   latitude: string;
@@ -19,17 +21,25 @@ interface SosReport {
 }
 
 const categoryConfig: Record<string, { icon: React.ElementType; label: string }> = {
-  FIRE:     { icon: Flame,       label: 'Kebakaran' },
-  ACCIDENT: { icon: Car,         label: 'Kecelakaan' },
-  CRIME:    { icon: ShieldAlert, label: 'Kriminal' },
-  MEDICAL:  { icon: HeartPulse,  label: 'Medis' },
+  FIRE: { icon: Flame, label: 'Kebakaran' },
+  ACCIDENT: { icon: Car, label: 'Kecelakaan' },
+  CRIME: { icon: ShieldAlert, label: 'Kriminal' },
+  MEDICAL: { icon: HeartPulse, label: 'Medis' },
 };
 
 export default function SosPage() {
   const { data: reports, isLoading, refetch } = useFetch<SosReport[]>('/api/v1/sos');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const openCount = reports?.filter((r) => r.status === 'open').length ?? 0;
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refetch();
+      }
+    }, 15000);
 
+    return () => clearInterval(interval);
+  }, [refetch]);
   async function handleAction(id: string, endpoint: string) {
     setProcessingId(id);
     try {
@@ -77,18 +87,18 @@ export default function SosPage() {
           ))
         ) : reports && reports.length > 0 ? (
           reports.map((report) => {
-            const cat  = categoryConfig[report.category] ?? categoryConfig.MEDICAL;
+            const cat = categoryConfig[report.category] ?? categoryConfig.MEDICAL;
             const Icon = cat.icon;
-            const isOpen     = report.status === 'open';
-            const isHandled  = report.status === 'handled';
+            const isOpen = report.status === 'open';
+            const isHandled = report.status === 'handled';
             const isResolved = report.status === 'resolved';
             const time = new Date(report.reported_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
             const statusBadge = isOpen
-              ? { label: 'Belum Ditangani',  bg: 'var(--status-danger-bg)',  text: 'var(--status-danger-text)' }
+              ? { label: 'Belum Ditangani', bg: 'var(--status-danger-bg)', text: 'var(--status-danger-text)' }
               : isHandled
-              ? { label: 'Sedang Ditangani', bg: 'var(--status-warning-bg)', text: 'var(--status-warning-text)' }
-              : { label: 'Selesai',          bg: 'var(--status-success-bg)', text: 'var(--status-success-text)' };
+                ? { label: 'Sedang Ditangani', bg: 'var(--status-warning-bg)', text: 'var(--status-warning-text)' }
+                : { label: 'Selesai', bg: 'var(--status-success-bg)', text: 'var(--status-success-text)' };
 
             return (
               <div
@@ -135,11 +145,11 @@ export default function SosPage() {
                   </div>
                 )}
 
-                {/* Koordinat */}
+                {/* Lokasi SOS */}
                 <div className="flex items-center gap-1.5 mb-4">
                   <MapPin size={13} color="var(--text-muted)" />
-                  <p className="text-xs font-mono" style={{ color: 'var(--text-secondary)' }}>
-                    {report.latitude}, {report.longitude}
+                  <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    {report.location_name ?? 'Di luar lokasi terdaftar'}
                   </p>
                 </div>
 

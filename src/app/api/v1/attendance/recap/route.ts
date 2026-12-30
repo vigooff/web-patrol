@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { attendances, users } from '@/db/schema';
 import { requireAuthWithRole } from '@/lib/utils/auth-guard';
 import { eq, and, gte, lte, inArray } from 'drizzle-orm';
+import { isForgottenCheckOut } from '@/lib/utils/attendance';
 
 export async function GET(req: NextRequest) {
   const { session, error } = await requireAuthWithRole(req, ['superadmin']);
@@ -11,12 +12,12 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = req.nextUrl;
     const month = Number(searchParams.get('month') ?? new Date().getMonth() + 1);
-    const year  = Number(searchParams.get('year')  ?? new Date().getFullYear());
+    const year = Number(searchParams.get('year') ?? new Date().getFullYear());
 
     // FIX KRITIS: Hitung tanggal terakhir secara dinamis (Anti-Error Kalender)
     const lastDay = new Date(year, month, 0).getDate();
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate   = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
+    const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay}`;
 
     // Ambil semua user di company ini
     const companyUsers = await db
@@ -43,7 +44,12 @@ export async function GET(req: NextRequest) {
       )
       .orderBy(attendances.date);
 
-    return NextResponse.json({ success: true, data: records });
+    const data = records.map((record) => ({
+      ...record,
+      is_forgotten_checkout: isForgottenCheckOut(record),
+    }));
+
+    return NextResponse.json({ success: true, data });
 
   } catch (err) {
     console.error('[attendance/recap] error:', err);

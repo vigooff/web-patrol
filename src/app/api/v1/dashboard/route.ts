@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { users, attendances, leaves, sos_reports } from '@/db/schema';
 import { requireAuth } from '@/lib/utils/auth-guard';
 import { eq, and, sql } from 'drizzle-orm';
+import { todayWIB } from '@/lib/utils/date';
 
 // GET — ringkasan data untuk dashboard admin
 // Return semua angka stat cards dalam satu request
@@ -12,8 +13,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const companyId = session!.user.company_id;
-    const today = new Date().toISOString().split('T')[0];
-
+    const today = todayWIB();
     // Jalankan semua query paralel supaya cepat
     const [
       totalEmployees,
